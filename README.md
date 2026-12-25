@@ -46,7 +46,7 @@ npm run dev
 ### Verification
 
 ```bash
-npm test          # Vitest unit tests (15/15 passing)
+npm test          # Vitest unit tests (19/19 passing)
 npm run typecheck # Shared + Server + Client strict TypeScript checks
 npm run build     # Builds client/dist & server/dist for production
 ```
@@ -59,7 +59,7 @@ npm run build     # Builds client/dist & server/dist for production
 
 1. Push this repository to GitHub (make sure `legacy-nextjs/` stays ignored via `.gitignore`).
 2. Create a new **Blueprint** or **Web Service** on [Render](https://render.com) connected to the repo — [render.yaml](render.yaml) is already configured:
-   - **Build Command:** `npm install && npm run build`
+   - **Build Command:** `npm ci --include=dev && npm run build`
    - **Start Command:** `npm start`
    - **Health Check Path:** `/api/health`
    - **Env Vars:** `NODE_ENV=production`, `ENABLE_DEV_BOTS=false`
