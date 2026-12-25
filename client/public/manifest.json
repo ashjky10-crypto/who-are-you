@@ -1,0 +1,10 @@
+{
+  "name": "Who Are You?",
+  "short_name": "Who Are You?",
+  "description": "Real-time landscape social deduction card game by Raj, Gautham and Mayur.",
+  "start_url": "/",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#050507",
+  "theme_color": "#050507"
+}

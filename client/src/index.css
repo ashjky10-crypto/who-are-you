@@ -1,0 +1,84 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Space Grotesk", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  background-color: #050507;
+  color: #f4f4f5;
+  overflow-x: hidden;
+}
+
+body {
+  background-image:
+    radial-gradient(circle at 12% 18%, rgba(168, 85, 247, 0.14), transparent 34%),
+    radial-gradient(circle at 88% 18%, rgba(239, 68, 68, 0.13), transparent 34%),
+    radial-gradient(circle at 50% 95%, rgba(250, 204, 21, 0.08), transparent 40%);
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.glow-purple {
+  box-shadow: 0 0 18px rgba(168, 85, 247, 0.25), inset 0 0 12px rgba(168, 85, 247, 0.08);
+}
+
+.glow-amber {
+  box-shadow: 0 0 18px rgba(250, 204, 21, 0.2), inset 0 0 10px rgba(250, 204, 21, 0.06);
+}
+
+.glow-red {
+  box-shadow: 0 0 20px rgba(239, 68, 68, 0.28), inset 0 0 12px rgba(239, 68, 68, 0.08);
+}
+
+@keyframes purpleWaveSweep {
+  0% { transform: scale(0.2); opacity: 0.9; }
+  100% { transform: scale(2.4); opacity: 0; }
+}
+
+@keyframes heartbeatPulse {
+  0%, 100% { transform: scale(1); }
+  20% { transform: scale(1.2); }
+  35% { transform: scale(1.04); }
+  50% { transform: scale(1.28); }
+}
+
+@keyframes spinCenter {
+  0% { transform: rotate(0deg) scale(0.85); }
+  50% { transform: rotate(360deg) scale(1.12); }
+  100% { transform: rotate(720deg) scale(0.85); }
+}
+
+@keyframes swapCurveLeft {
+  0% { transform: translate(-110px, 0) rotateY(180deg); }
+  50% { transform: translate(0, -48px) rotateY(90deg) scale(1.1); }
+  100% { transform: translate(110px, 0) rotateY(0deg); }
+}
+
+@keyframes swapCurveRight {
+  0% { transform: translate(110px, 0) rotateY(180deg); }
+  50% { transform: translate(0, 48px) rotateY(90deg) scale(1.1); }
+  100% { transform: translate(-110px, 0) rotateY(0deg); }
+}
+
+@keyframes holderBlinkRed {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.9); transform: translate(-50%, -50%) scale(1); }
+  50% { box-shadow: 0 0 0 18px rgba(239, 68, 68, 0); transform: translate(-50%, -50%) scale(1.16); }
+}
+
+@keyframes penaltyRedBorder {
+  0%, 100% { box-shadow: inset 0 0 0 4px rgba(239, 68, 68, 0.25); }
+  50% { box-shadow: inset 0 0 0 8px rgba(239, 68, 68, 0.95), 0 0 28px rgba(239, 68, 68, 0.7); }
+}
+
+.anim-purple-wave { animation: purpleWaveSweep 1.6s ease-out forwards; }
+.anim-heartbeat { animation: heartbeatPulse 0.9s ease-in-out infinite; }
+.anim-spin-center { animation: spinCenter 1.9s cubic-bezier(0.4, 0, 0.2, 1) infinite; }
+.anim-swap-l { animation: swapCurveLeft 1.8s ease-in-out forwards; }
+.anim-swap-r { animation: swapCurveRight 1.8s ease-in-out forwards; }
+.anim-holder-red { animation: holderBlinkRed 0.6s ease-in-out infinite; }
+.anim-penalty-border { animation: penaltyRedBorder 0.55s ease-in-out infinite; }
