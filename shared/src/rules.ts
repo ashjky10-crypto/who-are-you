@@ -17,6 +17,8 @@ import {
   IMPOSTER_PEEK_MS,
   IMPOSTER_POWERUP_CATALOG,
   KILL_COUNTDOWN_MS,
+  KILL_MARK_X_MS,
+  KILL_RESUME_COUNTDOWN_MS,
   MAX_CREWMATES,
   MAX_NICKNAME_LENGTH,
   MIN_CREWMATES,
@@ -221,6 +223,7 @@ function triggerAnimation(
 export function isCountdownFrozen(state: RoomState, now = Date.now()): boolean {
   if (state.phase !== "PLAYING") return true;
   if (state.quickTradeRemainingMs > 0) return true;
+  if (state.killSequence !== null) return true;
   if (state.activeAnimation && now < state.activeAnimation.endsAt) return true;
   // NOTE: Dumpster Dive does NOT freeze the kill countdown!
   return false;
@@ -300,6 +303,7 @@ export function createRoom(params: {
     curseRemainingMs: 0,
     quickTradeRemainingMs: 0,
     dumpsterDive: null,
+    killSequence: null,
     activeAnimation: null,
     removedColours: [],
     previousImposterId: null,
@@ -569,6 +573,7 @@ function resetAndBeginMatch(
   state.curseRemainingMs = 0;
   state.quickTradeRemainingMs = 0;
   state.dumpsterDive = null;
+  state.killSequence = null;
   state.activeAnimation = null;
   state.removedColours = [];
   state.gameStartedAt = null;
@@ -632,6 +637,7 @@ export function returnToLobby(state: RoomState, actorId: string, now = Date.now(
   state.curseRemainingMs = 0;
   state.quickTradeRemainingMs = 0;
   state.dumpsterDive = null;
+  state.killSequence = null;
   state.activeAnimation = null;
   state.removedColours = [];
   state.winner = null;
@@ -821,6 +827,7 @@ export function dealCardsAndStart(state: RoomState, rng: () => number = Math.ran
   state.curseRemainingMs = 0;
   state.quickTradeRemainingMs = 0;
   state.dumpsterDive = null;
+  state.killSequence = null;
   state.activeAnimation = null;
   state.removedColours = [];
   state.currentTurnMemberId = starter?.id ?? null;
@@ -970,7 +977,21 @@ function eliminateCrewmate(
     state.turnDeadlineAt = next ? now + TURN_AUTO_PASS_MS : null;
   }
 
-  checkWinConditions(state, now);
+  const ended = checkWinConditions(state, now);
+  if (!ended) {
+    // Pause card sharing & show crimson X mark -> circle shrink -> 3, 2, 1 resume!
+    state.killSequence = {
+      phase: "MARK_X",
+      targetMemberId: target.id,
+      targetNickname: target.nickname,
+      savedByLife: false,
+      phaseEndsAt: now + KILL_MARK_X_MS,
+      method,
+    };
+    state.turnDeadlineAt = null;
+  } else {
+    state.killSequence = null;
+  }
 }
 
 export function performKill(
@@ -984,6 +1005,9 @@ export function performKill(
   if (!actor || actor.role !== "IMPOSTER") return { ok: false, error: "Only the Imposter can kill." };
   if (state.curseRemainingMs > 0) return { ok: false, error: "Curse is active — only Impending Death can be used!" };
   if (state.quickTradeRemainingMs > 0) return { ok: false, error: "Wait for Quick Trade to end." };
+  if (state.killSequence && state.killSequence.phase !== "WAITING_FOR_KILL") {
+    return { ok: false, error: "Kill sequence already resolving!" };
+  }
   if (state.killRemainingMs > 0) return { ok: false, error: `Kill unlocks in ${Math.ceil(state.killRemainingMs / 1000)}s.` };
 
   const target = state.members.find((m) => m.id === targetMemberId && m.role === "CREWMATE" && m.alive);
@@ -995,6 +1019,15 @@ export function performKill(
     target.powerUps.splice(lifeIdx, 1);
     logPowerUpUse(state, target, "LIFE", now, target);
     state.killRemainingMs = KILL_COUNTDOWN_MS;
+    state.killSequence = {
+      phase: "MARK_X",
+      targetMemberId: target.id,
+      targetNickname: target.nickname,
+      savedByLife: true,
+      phaseEndsAt: now + KILL_MARK_X_MS,
+      method: "NORMAL_KILL",
+    };
+    state.turnDeadlineAt = null;
     triggerAnimation(
       state,
       "LIFE_SAVE",
@@ -1221,6 +1254,9 @@ export function passCard(
   now = Date.now()
 ): RuleResult<{ toMember: RoomMember; won: boolean }> {
   if (state.phase !== "PLAYING") return { ok: false, error: "Game is not active." };
+  if (state.killSequence) {
+    return { ok: false, error: "Passing paused while Imposter strikes!" };
+  }
   const actor = state.members.find((m) => m.id === actorId);
   if (!actor || !actor.alive || actor.role !== "CREWMATE") {
     return { ok: false, error: "Only living Crewmates can pass cards." };
@@ -1333,6 +1369,7 @@ export function autoPassCurrentTurn(
 ): boolean {
   if (state.phase !== "PLAYING" || !state.currentTurnMemberId) return false;
   if (state.quickTradeRemainingMs > 0) return false;
+  if (state.killSequence !== null) return false;
   if (state.dumpsterDive && state.dumpsterDive.phase !== "ACTIVE") return false;
 
   const actor = state.members.find((m) => m.id === state.currentTurnMemberId);
@@ -1382,6 +1419,34 @@ export function tickGameTimers(state: RoomState, now = Date.now()): boolean {
     changed = true;
   }
 
+  // Advance kill sequence: MARK_X -> RESUME_COUNTDOWN (3,2,1) -> Resume passing + fresh 20s timer!
+  if (state.killSequence) {
+    if (
+      state.killSequence.phase === "MARK_X" &&
+      state.killSequence.phaseEndsAt &&
+      now >= state.killSequence.phaseEndsAt
+    ) {
+      state.killSequence = {
+        ...state.killSequence,
+        phase: "RESUME_COUNTDOWN",
+        phaseEndsAt: now + KILL_RESUME_COUNTDOWN_MS,
+      };
+      changed = true;
+    } else if (
+      state.killSequence.phase === "RESUME_COUNTDOWN" &&
+      state.killSequence.phaseEndsAt &&
+      now >= state.killSequence.phaseEndsAt
+    ) {
+      state.killSequence = null;
+      state.killRemainingMs = KILL_COUNTDOWN_MS;
+      state.turnDeadlineAt = now + TURN_AUTO_PASS_MS;
+      state.lastPassNote = "Round resumed — pass cards!";
+      changed = true;
+    }
+    if (changed) bump(state, now);
+    return changed;
+  }
+
   // Advance Dumpster Dive intro zoom → active
   if (state.dumpsterDive?.phase === "INTRO_ZOOM" && now >= state.dumpsterDive.introEndsAt) {
     state.dumpsterDive.phase = "ACTIVE";
@@ -1417,10 +1482,24 @@ export function tickGameTimers(state: RoomState, now = Date.now()): boolean {
     changed = true;
   }
 
-  // Kill countdown (frozen during active animations & Quick Trade; RUNS during Dumpster Dive!)
+  // Kill countdown (frozen during active animations, Quick Trade & killSequence; RUNS during Dumpster Dive!)
   if (!isCountdownFrozen(state, now) && state.killRemainingMs > 0) {
+    const prev = state.killRemainingMs;
     state.killRemainingMs = Math.max(0, state.killRemainingMs - elapsed);
     changed = true;
+    // The moment 20s reaches 0s -> STOP card sharing & zoom everyone out until Imposter kills!
+    if (prev > 0 && state.killRemainingMs === 0 && state.curseRemainingMs <= 0) {
+      state.killSequence = {
+        phase: "WAITING_FOR_KILL",
+        targetMemberId: null,
+        targetNickname: null,
+        savedByLife: false,
+        phaseEndsAt: null,
+        method: null,
+      };
+      state.turnDeadlineAt = null;
+      state.lastPassNote = "0s! Cards paused — waiting for the Imposter to strike!";
+    }
   }
 
   if (changed) bump(state, now);
@@ -1565,6 +1644,7 @@ export function projectRoomForMember(
           introEndsAt: state.dumpsterDive.introEndsAt,
         }
       : null,
+    killSequence: state.killSequence ? { ...state.killSequence } : null,
     activeAnimation: state.activeAnimation,
     hostCrewPowerUps,
     winner: state.winner,

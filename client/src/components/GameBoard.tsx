@@ -120,7 +120,12 @@ export function GameBoard({
 
   const [soundMuted, setSoundMuted] = useState(() => sfx.isSoundMuted());
   const [vibOn, setVibOn] = useState(() => sfx.isVibrationEnabled());
+  const [vibHint, setVibHint] = useState<string | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [hitShake, setHitShake] = useState(false);
+  const [resumeNum, setResumeNum] = useState(3);
+
+  const ks = room.killSequence;
 
   const outBoxRef = useRef<HTMLButtonElement | null>(null);
   const dragMovedRef = useRef(false);
@@ -155,17 +160,45 @@ export function GameBoard({
     }
   };
 
-  // Upgrade 4: Trigger sound + vibration cues
+  // Upgrade 4: Trigger sound + vibration + visual shake cues
   useEffect(() => {
     const anim = room.activeAnimation;
     if (!anim || anim.id === lastAnimIdRef.current) return;
     lastAnimIdRef.current = anim.id;
-    if (anim.type === "LIFE_SAVE") sfx.save();
-    else if (anim.type === "CURSE_WAVE") sfx.curse();
-    else if (anim.type === "NORMAL_KILL") sfx.kill();
-    else if (anim.type === "IMPENDING_DEATH") sfx.shatter();
-    else if (anim.type === "BLIND_OUT" || anim.type === "CHANGE_CARDS") sfx.swap();
+    if (anim.type === "LIFE_SAVE") {
+      sfx.save();
+      setHitShake(true);
+      setTimeout(() => setHitShake(false), 380);
+    } else if (anim.type === "CURSE_WAVE") {
+      sfx.curse();
+    } else if (anim.type === "NORMAL_KILL") {
+      sfx.kill();
+      setHitShake(true);
+      setTimeout(() => setHitShake(false), 380);
+    } else if (anim.type === "IMPENDING_DEATH") {
+      sfx.shatter();
+      setHitShake(true);
+      setTimeout(() => setHitShake(false), 380);
+    } else if (anim.type === "BLIND_OUT" || anim.type === "CHANGE_CARDS") {
+      sfx.swap();
+    }
   }, [room.activeAnimation]);
+
+  // Accurate 3, 2, 1 resume countdown
+  useEffect(() => {
+    if (!ks || ks.phase !== "RESUME_COUNTDOWN" || !ks.phaseEndsAt) {
+      setResumeNum(3);
+      return;
+    }
+    const update = () => {
+      const serverNowEst = Date.now() + serverOffsetRef.current;
+      const rem = Math.max(0, (ks.phaseEndsAt ?? 0) - serverNowEst);
+      setResumeNum(Math.max(1, Math.min(3, Math.ceil(rem / 1000))));
+    };
+    update();
+    const id = setInterval(update, 80);
+    return () => clearInterval(id);
+  }, [ks]);
 
   // Short buzz + soft tone when it becomes YOUR turn
   useEffect(() => {
@@ -641,9 +674,137 @@ export function GameBoard({
       style={screenBorderStyle}
       className={`relative flex h-dvh w-full flex-col justify-between overflow-hidden p-2.5 sm:p-3 gap-2 transition-shadow ${
         self.penaltyPulseActive ? "anim-penalty-border" : ""
-      }`}
+      } ${hitShake ? "anim-hit-shake" : ""}`}
     >
       <PowerUpOverlay animation={room.activeAnimation} selfId={self.id} />
+
+      {/* Friendly HTTP / iOS Vibration Info Toast */}
+      {vibHint && (
+        <div className="fixed left-1/2 top-16 z-50 w-[90%] max-w-md -translate-x-1/2 rounded-xl border border-purple-400/70 bg-zinc-950/95 px-3.5 py-2 text-center text-[11px] font-semibold text-purple-100 shadow-2xl">
+          {vibHint}
+        </div>
+      )}
+
+      {/* === ZOOMED-OUT KILL CIRCLE: WAITING -> CRIMSON X MARK -> SHRINK CIRCLE -> 3, 2, 1 === */}
+      {ks && (
+        <div className="fixed inset-0 z-40 flex flex-col items-center justify-center bg-[#06060b]/94 p-4 backdrop-blur-md">
+          {(() => {
+            // Show all Crewmates during WAITING_FOR_KILL / MARK_X (including victim with giant X),
+            // then ONLY living Crewmates during RESUME_COUNTDOWN so the circle visibly SHRINKS!
+            const ringMembers = room.members
+              .filter((m) => {
+                if (!m.isPlaying || m.role !== "CREWMATE") return false;
+                if (ks.phase === "RESUME_COUNTDOWN") return m.alive;
+                return m.alive || m.id === ks.targetMemberId;
+              })
+              .sort((a, b) => a.seatIndex - b.seatIndex);
+
+            const ringSize =
+              ks.phase === "RESUME_COUNTDOWN"
+                ? Math.max(190, Math.min(270, 150 + ringMembers.length * 22))
+                : 290;
+            const radiusPct = ks.phase === "RESUME_COUNTDOWN" ? 39 : 43;
+
+            return (
+              <>
+                <p
+                  className={`mb-2 font-mono text-xs font-black uppercase tracking-[0.22em] ${
+                    ks.phase === "RESUME_COUNTDOWN"
+                      ? "text-amber-300"
+                      : ks.savedByLife
+                      ? "text-emerald-300"
+                      : "text-red-400 animate-pulse"
+                  }`}
+                >
+                  {ks.phase === "WAITING_FOR_KILL"
+                    ? isImposter
+                      ? "Time's Up — Tap a Crewmate to Kill!"
+                      : "0s! Cards Paused — Imposter Is Choosing..."
+                    : ks.phase === "MARK_X"
+                    ? ks.savedByLife
+                      ? `${ks.targetNickname} — Saved by Life!`
+                      : `${ks.targetNickname} Eliminated!`
+                    : "Circle Tightening — Resuming In..."}
+                </p>
+
+                <div
+                  className="relative transition-all duration-700 ease-in-out"
+                  style={{ width: ringSize, height: ringSize }}
+                >
+                  {/* Circle track shrinks smoothly */}
+                  <div
+                    className={`absolute inset-4 rounded-full border-2 border-dashed transition-all duration-700 ${
+                      ks.phase === "RESUME_COUNTDOWN"
+                        ? "border-amber-400/75"
+                        : "border-red-500/70 animate-pulse"
+                    }`}
+                  />
+
+                  {/* Centre readout: 3, 2, 1 OR waiting icon */}
+                  <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 text-center">
+                    {ks.phase === "RESUME_COUNTDOWN" ? (
+                      <span
+                        key={resumeNum}
+                        className="block font-mono text-7xl font-black text-amber-300 drop-shadow-[0_0_24px_rgba(251,191,36,0.75)] anim-count-pop"
+                      >
+                        {resumeNum}
+                      </span>
+                    ) : (
+                      <Skull className="mx-auto h-11 w-11 text-red-500/80 anim-heartbeat" />
+                    )}
+                  </div>
+
+                  {/* Positioned Players around the Ring */}
+                  {ringMembers.map((m, idx) => {
+                    const angle =
+                      (idx / Math.max(1, ringMembers.length)) * Math.PI * 2 -
+                      Math.PI / 2;
+                    const x = 50 + Math.cos(angle) * radiusPct;
+                    const y = 50 + Math.sin(angle) * radiusPct;
+                    const isMarked =
+                      ks.phase === "MARK_X" && ks.targetMemberId === m.id;
+                    const clickable = isImposter && ks.phase === "WAITING_FOR_KILL";
+
+                    return (
+                      <button
+                        key={m.id}
+                        type="button"
+                        disabled={!clickable}
+                        onClick={() => clickable && onKill(m.id)}
+                        style={{ left: `${x}%`, top: `${y}%` }}
+                        className={`absolute -translate-x-1/2 -translate-y-1/2 min-w-[78px] rounded-2xl border-2 px-3 py-2 text-center text-xs font-black shadow-xl transition-all duration-500 ${
+                          isMarked && !ks.savedByLife
+                            ? "border-red-400 bg-red-950/90 text-red-100 scale-110 z-20"
+                            : isMarked && ks.savedByLife
+                            ? "border-emerald-400 bg-emerald-950/90 text-emerald-100 scale-110 z-20"
+                            : clickable
+                            ? "border-red-400/80 bg-zinc-900 text-zinc-100 hover:bg-red-600 hover:text-white hover:scale-105 cursor-pointer"
+                            : "border-zinc-700 bg-zinc-900/95 text-zinc-200 cursor-default"
+                        }`}
+                      >
+                        <span className="block truncate max-w-[76px]">{m.nickname}</span>
+
+                        {/* Giant crimson X mark slammed onto victim! */}
+                        {isMarked && !ks.savedByLife && (
+                          <span className="pointer-events-none absolute inset-0 flex items-center justify-center">
+                            <X className="h-14 w-14 stroke-[4.5] text-red-500 drop-shadow-[0_0_16px_rgba(239,68,68,0.95)] anim-x-slam" />
+                          </span>
+                        )}
+
+                        {isMarked && ks.savedByLife && (
+                          <span className="pointer-events-none absolute -top-2 -right-2 rounded-full bg-emerald-400 px-1.5 py-0.5 text-[9px] font-black text-zinc-950">
+                            SAVED
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </>
+            );
+          })()}
+        </div>
+      )}
 
       {/* POWER-UP CONFIRM MODAL */}
       {confirmPw && (
@@ -951,7 +1112,17 @@ export function GameBoard({
             </button>
             <button
               type="button"
-              onClick={() => setVibOn(sfx.toggleVibration())}
+              onClick={() => {
+                const enabled = sfx.toggleVibration();
+                setVibOn(enabled);
+                if (enabled) {
+                  const reason = sfx.getVibrationBlockedReason();
+                  if (reason) {
+                    setVibHint(reason);
+                    setTimeout(() => setVibHint(null), 4500);
+                  }
+                }
+              }}
               className={`rounded-lg border p-1.5 transition ${
                 vibOn
                   ? "border-purple-400/50 bg-purple-400/15 text-purple-200"

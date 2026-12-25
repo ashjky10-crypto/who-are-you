@@ -30,6 +30,20 @@ class OriginalSoundAndHapticsEngine {
     return this.vibrationEnabled;
   }
 
+  /** Returns why vibration may be blocked (HTTP insecure origin or iOS Safari), or null if supported. */
+  getVibrationBlockedReason(): string | null {
+    if (typeof window === "undefined") return null;
+    if (typeof navigator === "undefined" || typeof navigator.vibrate !== "function") {
+      return "Your browser (e.g., iPhone Safari) does not support web vibration — visual cues stay on.";
+    }
+    const isLocal =
+      window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1";
+    if (!window.isSecureContext && !isLocal) {
+      return "Android Chrome blocks vibration on plain http:// Wi-Fi links. Use the https:// Render link for real haptics!";
+    }
+    return null;
+  }
+
   toggleSound(): boolean {
     this.soundMuted = !this.soundMuted;
     try {

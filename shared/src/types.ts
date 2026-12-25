@@ -91,6 +91,20 @@ export interface DumpsterDiveState {
   introEndsAt: number;
 }
 
+export type KillSequencePhase =
+  | "WAITING_FOR_KILL"
+  | "MARK_X"
+  | "RESUME_COUNTDOWN";
+
+export interface KillSequenceState {
+  phase: KillSequencePhase;
+  targetMemberId: string | null;
+  targetNickname: string | null;
+  savedByLife: boolean;
+  phaseEndsAt: number | null;
+  method: "NORMAL_KILL" | "IMPENDING_DEATH" | null;
+}
+
 export interface RoomSettings {
   mode: GameMode;
   passDirection: PassDirection;
@@ -196,6 +210,7 @@ export interface RoomState {
   curseRemainingMs: number;
   quickTradeRemainingMs: number;
   dumpsterDive: DumpsterDiveState | null;
+  killSequence: KillSequenceState | null;
   activeAnimation: ActiveAnimation | null;
   // Track which colours were removed on death (never leaked in LEAVE_AS_JUNK mode!)
   removedColours: CardColour[];
@@ -283,6 +298,7 @@ export interface ClientRoomView {
     targetNickname: string;
     introEndsAt: number;
   } | null;
+  killSequence: KillSequenceState | null;
   activeAnimation: ActiveAnimation | null;
   // Host-only list of Crew power-ups for Friends-mode anti-talking removal
   hostCrewPowerUps: Array<{

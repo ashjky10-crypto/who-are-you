@@ -44,6 +44,8 @@ export const ANIM_IMPENDING_DEATH_MS = 2400;
 export const ANIM_BLIND_OUT_MS = 2200;
 export const ANIM_CHANGE_CARDS_MS = 2200;
 export const ANIM_DUMPSTER_INTRO_MS = 2500; // zoom out + red pulse + re-zoom (< 3s!)
+export const KILL_MARK_X_MS = 1700; // Dramatic crimson X mark beat before circle shrinks
+export const KILL_RESUME_COUNTDOWN_MS = 3000; // 3, 2, 1 resume countdown
 
 export const ALL_COLOURS: CardColour[] = [
   "CRIMSON",

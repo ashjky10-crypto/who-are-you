@@ -222,6 +222,7 @@ describe("Stage 3 & 4 — Kills, Deaths & All 7 Power-Ups", () => {
       if (state.phase === "ENDED") break;
       state.killRemainingMs = 0;
       state.curseRemainingMs = 0;
+      state.killSequence = null;
       performKill(state, impId, s.id, now + 500);
     }
     expect(state.phase).toBe("ENDED");
@@ -428,6 +429,7 @@ describe("Upgrades 1, 2 & 3 — Shapes, Rematch & Recap", () => {
       if (state.phase === "ENDED") break;
       state.killRemainingMs = 0;
       state.curseRemainingMs = 0;
+      state.killSequence = null;
       performKill(state, impId, s.id, now + 22_000);
     }
 
@@ -444,5 +446,36 @@ describe("Upgrades 1, 2 & 3 — Shapes, Rematch & Recap", () => {
     const deadSummary = recap!.crewProgress.find((c) => c.memberId === victim.id)!;
     expect(deadSummary.alive).toBe(false);
     expect(deadSummary.progress).toBe(expectedAtDeath);
+  });
+
+  it("Kill pause sequence: 0s freezes passing -> WAITING_FOR_KILL -> MARK_X -> RESUME_COUNTDOWN (3,2,1) -> resume", () => {
+    const { state, impId, now } = setupLiveGame({ crewPws: [] });
+    state.activeAnimation = null;
+    state.killRemainingMs = 400;
+    state.lastTickAt = now;
+
+    // Cross 0s -> enters WAITING_FOR_KILL and blocks card sharing!
+    tickGameTimers(state, now + 500);
+    expect(state.killSequence?.phase).toBe("WAITING_FOR_KILL");
+    const active = state.members.find((m) => m.id === state.currentTurnMemberId)!;
+    expect(passCard(state, active.id, active.colourCards[0].id, undefined, now + 600).ok).toBe(false);
+    expect(autoPassCurrentTurn(state, () => 0, now + 5000)).toBe(false);
+
+    // Imposter kills -> MARK_X
+    const victim = getLivingCrewmates(state)[0];
+    expect(performKill(state, impId, victim.id, now + 5100).ok).toBe(true);
+    expect(state.killSequence?.phase).toBe("MARK_X");
+    expect(state.killSequence?.targetMemberId).toBe(victim.id);
+    expect(victim.alive).toBe(false);
+
+    // After MARK_X -> RESUME_COUNTDOWN (3, 2, 1)
+    tickGameTimers(state, now + 5100 + 1800);
+    expect(state.killSequence?.phase).toBe("RESUME_COUNTDOWN");
+
+    // After 3, 2, 1 -> resumes cleanly with fresh 20s kill timer & 4s turn!
+    tickGameTimers(state, now + 5100 + 1800 + 3100);
+    expect(state.killSequence).toBeNull();
+    expect(state.killRemainingMs).toBe(KILL_COUNTDOWN_MS);
+    expect(state.turnDeadlineAt).not.toBeNull();
   });
 });
