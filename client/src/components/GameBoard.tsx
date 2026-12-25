@@ -296,7 +296,11 @@ export function GameBoard({
 
     return (
       <div className="flex h-dvh w-full flex-col overflow-y-auto p-3 sm:p-5">
-        <PowerUpOverlay animation={room.activeAnimation} selfId={self.id} />
+        <PowerUpOverlay
+          animation={room.activeAnimation}
+          selfId={self.id}
+          serverOffsetMs={serverOffsetRef.current}
+        />
 
         <div className="mx-auto my-auto w-full max-w-5xl rounded-3xl border-2 border-amber-400/70 bg-[#09090f]/95 p-4 sm:p-6 glow-amber">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-800 pb-3">
@@ -676,7 +680,11 @@ export function GameBoard({
         self.penaltyPulseActive ? "anim-penalty-border" : ""
       } ${hitShake ? "anim-hit-shake" : ""}`}
     >
-      <PowerUpOverlay animation={room.activeAnimation} selfId={self.id} />
+      <PowerUpOverlay
+          animation={room.activeAnimation}
+          selfId={self.id}
+          serverOffsetMs={serverOffsetRef.current}
+        />
 
       {/* Friendly HTTP / iOS Vibration Info Toast */}
       {vibHint && (

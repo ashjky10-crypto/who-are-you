@@ -1,13 +1,33 @@
+import { useEffect, useState } from "react";
 import { Flame, Heart, Lock, Repeat2, Shuffle, Skull, Zap } from "lucide-react";
 import type { ActiveAnimation } from "@who-are-you/shared";
 
 interface PowerUpOverlayProps {
   animation: ActiveAnimation | null;
   selfId: string;
+  serverOffsetMs?: number;
 }
 
-export function PowerUpOverlay({ animation, selfId }: PowerUpOverlayProps) {
-  if (!animation) return null;
+export function PowerUpOverlay({
+  animation,
+  selfId,
+  serverOffsetMs = 0,
+}: PowerUpOverlayProps) {
+  const [expiredId, setExpiredId] = useState<string | null>(null);
+
+  // Client-side failsafe timer: ALWAYS dismisses the overlay on time even after game ends!
+  useEffect(() => {
+    if (!animation) return;
+    setExpiredId(null);
+    const serverNowEst = Date.now() + serverOffsetMs;
+    const remaining = Math.max(0, Math.min(3000, animation.endsAt - serverNowEst));
+    const tid = setTimeout(() => {
+      setExpiredId(animation.id);
+    }, remaining);
+    return () => clearTimeout(tid);
+  }, [animation, serverOffsetMs]);
+
+  if (!animation || expiredId === animation.id) return null;
   const isTarget = animation.targetMemberId === selfId;
 
   if (animation.type === "NORMAL_KILL") {
@@ -28,7 +48,6 @@ export function PowerUpOverlay({ animation, selfId }: PowerUpOverlayProps) {
   if (animation.type === "LIFE_SAVE") {
     return (
       <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-[2px]">
-        {/* Red crack SVG lines */}
         <svg className="absolute inset-0 h-full w-full opacity-55" viewBox="0 0 100 100" preserveAspectRatio="none">
           <path d="M50 0 L46 28 L55 52 L42 78 L49 100" stroke="#ef4444" strokeWidth="0.7" fill="none" />
           <path d="M0 40 L28 48 L55 52 L80 35 L100 38" stroke="#f87171" strokeWidth="0.5" fill="none" />
@@ -104,7 +123,6 @@ export function PowerUpOverlay({ animation, selfId }: PowerUpOverlayProps) {
     );
   }
 
-  // CHANGE_CARDS
   return (
     <div className="pointer-events-none fixed inset-0 z-50 flex flex-col items-center justify-center bg-black/75 backdrop-blur-sm">
       <div className="relative flex h-36 w-72 items-center justify-center">

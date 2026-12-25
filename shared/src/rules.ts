@@ -970,6 +970,23 @@ function eliminateCrewmate(
     state.lastPassNote = `${target.nickname} was eliminated!`;
   }
 
+  // In a kill event, if only 0 or 1 Crewmate survives (nobody left to pass to),
+  // Imposter wins immediately — NEVER hand the lone survivor a bogus auto-win from redistribution!
+  if (survivors.length <= 1) {
+    state.phase = "ENDED";
+    state.winner = "IMPOSTER";
+    state.winReason =
+      survivors.length === 0
+        ? "All Crewmates have been eliminated!"
+        : `Only ${survivors[0].nickname} survived with no teammate left to pass to — Imposter wins!`;
+    state.gameEndedAt = now;
+    state.currentTurnMemberId = null;
+    state.turnDeadlineAt = null;
+    state.killSequence = null;
+    bump(state, now);
+    return;
+  }
+
   // Advance turn if dead player held it
   if (state.currentTurnMemberId === target.id) {
     const next = survivors[0] ?? null;
@@ -1408,15 +1425,18 @@ export function tickGameTimers(state: RoomState, now = Date.now()): boolean {
   const elapsed = Math.max(0, Math.min(2000, now - state.lastTickAt));
   state.lastTickAt = now;
 
-  if (state.phase === "IMPOSTER_PEEK") {
-    return finishImposterPeek(state, now);
-  }
-  if (state.phase !== "PLAYING") return false;
-
-  // Clear finished animation
+  // Always clear finished animations — even after phase transitions to ENDED!
   if (state.activeAnimation && now >= state.activeAnimation.endsAt) {
     state.activeAnimation = null;
     changed = true;
+  }
+
+  if (state.phase === "IMPOSTER_PEEK") {
+    return finishImposterPeek(state, now);
+  }
+  if (state.phase !== "PLAYING") {
+    if (changed) bump(state, now);
+    return changed;
   }
 
   // Advance kill sequence: MARK_X -> RESUME_COUNTDOWN (3,2,1) -> Resume passing + fresh 20s timer!

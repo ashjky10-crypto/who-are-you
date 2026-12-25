@@ -11,7 +11,6 @@ import {
 import {
   addDevBot,
   autoPassCurrentTurn,
-  checkWinConditions,
   computePowerUpLimits,
   confirmCrewPowerUps,
   confirmImposterPowerUpsAndDeal,
@@ -217,7 +216,7 @@ describe("Stage 3 & 4 — Kills, Deaths & All 7 Power-Ups", () => {
       expect(s.colourCards.some((c) => c.colour === deadColour)).toBe(false);
     }
 
-    // Kill remaining Crewmates -> last survivor receives all N of their own colour = Crew auto-win!
+    // Kill remaining Crewmates -> Imposter wins automatically when <= 1 Crewmate remains!
     for (const s of getLivingCrewmates(state)) {
       if (state.phase === "ENDED") break;
       state.killRemainingMs = 0;
@@ -226,16 +225,12 @@ describe("Stage 3 & 4 — Kills, Deaths & All 7 Power-Ups", () => {
       performKill(state, impId, s.id, now + 500);
     }
     expect(state.phase).toBe("ENDED");
-    expect(state.winner).toBe("CREW");
-
-    // Verify Imposter wins automatically when 0 living Crewmates remain
-    state.phase = "PLAYING";
-    state.winner = null;
-    for (const m of state.members) {
-      if (m.role === "CREWMATE") m.alive = false;
-    }
-    expect(checkWinConditions(state, now + 600)).toBe(true);
     expect(state.winner).toBe("IMPOSTER");
+
+    // Verify animation clears cleanly even after phase === "ENDED"
+    expect(state.activeAnimation).not.toBeNull();
+    tickGameTimers(state, (state.activeAnimation?.endsAt ?? now) + 50);
+    expect(state.activeAnimation).toBeNull();
   });
 
   it("LEAVE_AS_JUNK keeps dead colour cards in survivors' hands", () => {
