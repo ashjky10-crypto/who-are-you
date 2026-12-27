@@ -23,6 +23,7 @@ import {
   MAX_NICKNAME_LENGTH,
   MIN_CREWMATES,
   MIN_PLAYING_MEMBERS,
+  QUICK_TRADE_FLASH_MS,
   QUICK_TRADE_PENALTY_MS,
   ROOM_CODE_ALPHABET,
   ROOM_CODE_LENGTH,
@@ -143,6 +144,36 @@ export function getNextLivingCrewmate(
   if (idx === -1) return living[0];
   const step = state.settings.passDirection === "CLOCKWISE" ? 1 : -1;
   return living[(idx + step + living.length) % living.length];
+}
+
+/**
+ * Option A (anti-loop): During normal colour-card passing, any living Crewmate
+ * holding strictly fewer than N (`roundCrewCount`) colour cards is skipped
+ * automatically so uneven hands (e.g. 3 vs 7 when N=5) always resolve.
+ */
+export function resolveNextNormalPasser(
+  state: RoomState,
+  startingFromId: string | null
+): { member: RoomMember | null; skippedNames: string[] } {
+  const living = getLivingCrewmates(state);
+  if (living.length === 0) return { member: null, skippedNames: [] };
+  const target = state.roundCrewCount;
+  const startIdx = startingFromId ? living.findIndex((m) => m.id === startingFromId) : 0;
+  const baseIdx = startIdx === -1 ? 0 : startIdx;
+  const step = state.settings.passDirection === "CLOCKWISE" ? 1 : -1;
+  const skippedNames: string[] = [];
+
+  for (let i = 0; i < living.length; i++) {
+    const candidate = living[(baseIdx + i * step + living.length * 2) % living.length];
+    if (candidate.colourCards.length >= target) {
+      return { member: candidate, skippedNames };
+    }
+    skippedNames.push(candidate.nickname);
+  }
+
+  // Defensive fallback (unreachable under card conservation)
+  const fallback = living.find((m) => m.colourCards.length > 0) ?? living[0];
+  return { member: fallback, skippedNames: [] };
 }
 
 export function reindexSeats(state: RoomState): void {
@@ -302,6 +333,7 @@ export function createRoom(params: {
     lastTickAt: now,
     curseRemainingMs: 0,
     quickTradeRemainingMs: 0,
+    quickTradeFlashEndsAt: null,
     dumpsterDive: null,
     killSequence: null,
     activeAnimation: null,
@@ -572,6 +604,7 @@ function resetAndBeginMatch(
   state.lastTickAt = now;
   state.curseRemainingMs = 0;
   state.quickTradeRemainingMs = 0;
+  state.quickTradeFlashEndsAt = null;
   state.dumpsterDive = null;
   state.killSequence = null;
   state.activeAnimation = null;
@@ -636,6 +669,7 @@ export function returnToLobby(state: RoomState, actorId: string, now = Date.now(
   state.killRemainingMs = KILL_COUNTDOWN_MS;
   state.curseRemainingMs = 0;
   state.quickTradeRemainingMs = 0;
+  state.quickTradeFlashEndsAt = null;
   state.dumpsterDive = null;
   state.killSequence = null;
   state.activeAnimation = null;
@@ -796,9 +830,15 @@ export function dealCardsAndStart(state: RoomState, rng: () => number = Math.ran
     }
   }
 
-  const shuffledCrew = shuffle(crew, rng);
+  // Whenever bots exist alongside real players, give ALL Crew power-ups to non-bot players!
+  const humanCrew = crew.filter((m) => !m.isBot);
+  const powerUpRecipients = humanCrew.length > 0 ? shuffle(humanCrew, rng) : shuffle(crew, rng);
   state.crewSelectedPowerUps.forEach((pw, idx) => {
-    shuffledCrew[idx % n].powerUps.push({ id: nextId("p"), kind: "POWERUP", powerUp: pw });
+    powerUpRecipients[idx % powerUpRecipients.length].powerUps.push({
+      id: nextId("p"),
+      kind: "POWERUP",
+      powerUp: pw,
+    });
   });
 
   if (imposter) {
@@ -826,6 +866,7 @@ export function dealCardsAndStart(state: RoomState, rng: () => number = Math.ran
   state.lastTickAt = now;
   state.curseRemainingMs = 0;
   state.quickTradeRemainingMs = 0;
+  state.quickTradeFlashEndsAt = null;
   state.dumpsterDive = null;
   state.killSequence = null;
   state.activeAnimation = null;
@@ -987,11 +1028,17 @@ function eliminateCrewmate(
     return;
   }
 
-  // Advance turn if dead player held it
-  if (state.currentTurnMemberId === target.id) {
-    const next = survivors[0] ?? null;
-    state.currentTurnMemberId = next?.id ?? null;
-    state.turnDeadlineAt = next ? now + TURN_AUTO_PASS_MS : null;
+  // Ensure turn sits on a living Crewmate eligible to pass (Option A: >= N cards when not in Dumpster Dive)
+  if (state.currentTurnMemberId === target.id || !state.dumpsterDive) {
+    const seedId = state.currentTurnMemberId === target.id ? survivors[0]?.id ?? null : state.currentTurnMemberId;
+    if (state.dumpsterDive) {
+      const next = survivors[0] ?? null;
+      state.currentTurnMemberId = next?.id ?? null;
+    } else {
+      const resolved = resolveNextNormalPasser(state, seedId);
+      state.currentTurnMemberId = resolved.member?.id ?? null;
+    }
+    state.turnDeadlineAt = state.currentTurnMemberId ? now + TURN_AUTO_PASS_MS : null;
   }
 
   const ended = checkWinConditions(state, now);
@@ -1112,6 +1159,7 @@ export function usePowerUp(
       actor.powerUps.splice(idx, 1);
       logPowerUpUse(state, actor, "QUICK_TRADE", now);
       state.quickTradeRemainingMs = state.settings.quickTradeSeconds * 1000;
+      state.quickTradeFlashEndsAt = now + QUICK_TRADE_FLASH_MS;
       triggerAnimation(
         state,
         "QUICK_TRADE_OPEN",
@@ -1330,9 +1378,13 @@ export function passCard(
     if (target && target.dumpsterCards.length >= totalInPlay) {
       for (const m of state.members) m.dumpsterCards = [];
       state.dumpsterDive = null;
-      state.lastPassNote = `All Dumpster cards reached ${target.nickname} — cleared! Colour cards return.`;
-      state.currentTurnMemberId = next.id;
-      state.turnDeadlineAt = now + TURN_AUTO_PASS_MS;
+      const resolved = resolveNextNormalPasser(state, next.id);
+      state.currentTurnMemberId = resolved.member?.id ?? null;
+      state.turnDeadlineAt = resolved.member ? now + TURN_AUTO_PASS_MS : null;
+      state.lastPassNote =
+        resolved.skippedNames.length > 0 && resolved.member
+          ? `All Dumpster cards reached ${target.nickname} — cleared! ${resolved.skippedNames.join(", ")} skipped (<${state.roundCrewCount}) → ${resolved.member.nickname}'s turn.`
+          : `All Dumpster cards reached ${target.nickname} — cleared! Colour cards return.`;
       bump(state, now);
       return { ok: true, value: { toMember: next, won: false } };
     }
@@ -1356,6 +1408,9 @@ export function passCard(
   if (state.currentTurnMemberId !== actor.id) {
     return { ok: false, error: "Wait for your turn to pass a card." };
   }
+  if (actor.colourCards.length < state.roundCrewCount) {
+    return { ok: false, error: `Holding fewer than ${state.roundCrewCount} cards — pass skipped!` };
+  }
   const next = getNextLivingCrewmate(state, actor.id);
   if (!next) return { ok: false, error: "No living neighbour to pass to." };
   const idx = actor.colourCards.findIndex((c) => c.id === cardId);
@@ -1370,9 +1425,13 @@ export function passCard(
     kind: "COLOUR",
     receivedAt: now,
   };
-  state.lastPassNote = `${actor.nickname} passed a card to ${next.nickname}.`;
-  state.currentTurnMemberId = next.id;
-  state.turnDeadlineAt = now + TURN_AUTO_PASS_MS;
+  const resolved = resolveNextNormalPasser(state, next.id);
+  state.currentTurnMemberId = resolved.member?.id ?? null;
+  state.turnDeadlineAt = resolved.member ? now + TURN_AUTO_PASS_MS : null;
+  state.lastPassNote =
+    resolved.skippedNames.length > 0 && resolved.member
+      ? `${actor.nickname} passed to ${next.nickname}. ${resolved.skippedNames.join(", ")} skipped (<${state.roundCrewCount}) → ${resolved.member.nickname}'s turn!`
+      : `${actor.nickname} passed a card to ${next.nickname}.`;
 
   const won = checkWinConditions(state, now);
   if (!won) bump(state, now);
@@ -1404,6 +1463,17 @@ export function autoPassCurrentTurn(
   }
 
   if (actor.colourCards.length === 0) return false;
+  // Option A (anti-loop): if turn ever sits on someone < N cards, skip immediately!
+  if (actor.colourCards.length < state.roundCrewCount) {
+    const resolved = resolveNextNormalPasser(state, actor.id);
+    if (resolved.member && resolved.member.id !== actor.id) {
+      state.currentTurnMemberId = resolved.member.id;
+      state.turnDeadlineAt = now + TURN_AUTO_PASS_MS;
+      state.lastPassNote = `${actor.nickname} skipped (<${state.roundCrewCount} cards) — ${resolved.member.nickname}'s turn!`;
+      bump(state, now);
+      return true;
+    }
+  }
   let pickIdx = Math.floor(rng() * actor.colourCards.length) % actor.colourCards.length;
   if (actor.isBot) {
     const nonMatching = actor.colourCards
@@ -1459,7 +1529,11 @@ export function tickGameTimers(state: RoomState, now = Date.now()): boolean {
     ) {
       state.killSequence = null;
       state.killRemainingMs = KILL_COUNTDOWN_MS;
-      state.turnDeadlineAt = now + TURN_AUTO_PASS_MS;
+      if (!state.dumpsterDive) {
+        const resolved = resolveNextNormalPasser(state, state.currentTurnMemberId);
+        state.currentTurnMemberId = resolved.member?.id ?? null;
+      }
+      state.turnDeadlineAt = state.currentTurnMemberId ? now + TURN_AUTO_PASS_MS : null;
       state.lastPassNote = "Round resumed — pass cards!";
       changed = true;
     }
@@ -1474,11 +1548,15 @@ export function tickGameTimers(state: RoomState, now = Date.now()): boolean {
     changed = true;
   }
 
-  // Quick Trade countdown
+  // Quick Trade countdown + 1.5s Crew-only flash peek expiration
   if (state.quickTradeRemainingMs > 0) {
     state.quickTradeRemainingMs = Math.max(0, state.quickTradeRemainingMs - elapsed);
     changed = true;
+    if (state.quickTradeFlashEndsAt && now >= state.quickTradeFlashEndsAt) {
+      state.quickTradeFlashEndsAt = null;
+    }
     if (state.quickTradeRemainingMs === 0) {
+      state.quickTradeFlashEndsAt = null;
       // If ANY Crewmate ends with > N colour cards, remove 2s ONCE total + pulse red border!
       const offenders = getLivingCrewmates(state).filter(
         (m) => m.colourCards.length > state.roundCrewCount
@@ -1490,7 +1568,14 @@ export function tickGameTimers(state: RoomState, now = Date.now()): boolean {
       } else {
         state.lastPassNote = "Quick Trade ended — kill countdown resumes!";
       }
-      state.turnDeadlineAt = now + TURN_AUTO_PASS_MS;
+      if (!state.dumpsterDive) {
+        const resolved = resolveNextNormalPasser(state, state.currentTurnMemberId);
+        state.currentTurnMemberId = resolved.member?.id ?? null;
+        if (resolved.skippedNames.length > 0 && resolved.member) {
+          state.lastPassNote += ` ${resolved.skippedNames.join(", ")} skipped (<${state.roundCrewCount}) → ${resolved.member.nickname}'s turn!`;
+        }
+      }
+      state.turnDeadlineAt = state.currentTurnMemberId ? now + TURN_AUTO_PASS_MS : null;
     }
     if (changed) bump(state, now);
     return changed;
@@ -1553,6 +1638,14 @@ export function projectRoomForMember(
     state.phase === "LOBBY" ? Math.max(0, playing.length - IMPOSTER_COUNT) : state.roundCrewCount;
   const eligibility = getStartEligibility(state);
   const revealAll = state.phase === "ENDED";
+  const isEliminatedCrewSpectator =
+    state.phase === "PLAYING" && Boolean(self && self.role === "CREWMATE" && !self.alive);
+  // Decision 1B: 1.5s colour flash peek strictly ONLY for Crewmates (NEVER Imposter!)
+  const quickTradeFlashActive =
+    state.phase === "PLAYING" &&
+    state.quickTradeRemainingMs > 0 &&
+    Boolean(state.quickTradeFlashEndsAt && now < state.quickTradeFlashEndsAt) &&
+    self?.role === "CREWMATE";
 
   let crewSelectedVisible: CrewPowerUpType[] | null = null;
   if (state.phase === "CREW_PICK_POWERUPS" && (self?.role === "CREWMATE" || self?.isHost)) {
@@ -1635,6 +1728,31 @@ export function projectRoomForMember(
         dumpsterCardCount: state.dumpsterDive ? m.dumpsterCards.length : 0,
         penaltyPulseActive: Boolean(m.penaltyPulseUntil && now < m.penaltyPulseUntil),
         ...(revealAll ? { revealedColour: m.assignedColour } : {}),
+        ...(isEliminatedCrewSpectator && m.role === "CREWMATE"
+          ? {
+              spectatorDetails: (() => {
+                const colourCounts: Partial<Record<CardColour, number>> = {};
+                for (const c of m.colourCards) {
+                  colourCounts[c.colour] = (colourCounts[c.colour] ?? 0) + 1;
+                }
+                const ownColourCount = m.alive
+                  ? m.assignedColour
+                    ? m.colourCards.filter((c) => c.colour === m.assignedColour).length
+                    : 0
+                  : m.ownColourCountAtDeath ?? 0;
+                return {
+                  assignedColour: m.assignedColour,
+                  ownColourCount,
+                  targetCount: state.roundCrewCount,
+                  colourCounts,
+                  powerUps: m.powerUps.map((p) => p.powerUp),
+                };
+              })(),
+            }
+          : {}),
+        ...(quickTradeFlashActive && m.role === "CREWMATE" && m.alive
+          ? { quickTradeFlashColour: m.assignedColour }
+          : {}),
       })),
     selfId: self?.id ?? "",
     self: {
@@ -1678,6 +1796,7 @@ export function projectRoomForMember(
     curseRemainingMs: Math.round(state.curseRemainingMs),
     quickTradeActive: state.quickTradeRemainingMs > 0,
     quickTradeRemainingMs: Math.round(state.quickTradeRemainingMs),
+    quickTradeFlashActive,
     dumpsterDive: state.dumpsterDive
       ? {
           phase: state.dumpsterDive.phase,

@@ -209,6 +209,7 @@ export interface RoomState {
   // Stage 4: Active Power-Up states
   curseRemainingMs: number;
   quickTradeRemainingMs: number;
+  quickTradeFlashEndsAt: number | null;
   dumpsterDive: DumpsterDiveState | null;
   killSequence: KillSequenceState | null;
   activeAnimation: ActiveAnimation | null;
@@ -228,6 +229,14 @@ export interface RoomState {
   version: number;
 }
 
+export interface SpectatorMemberDetails {
+  assignedColour: CardColour | null;
+  ownColourCount: number;
+  targetCount: number;
+  colourCounts: Partial<Record<CardColour, number>>;
+  powerUps: PowerUpType[];
+}
+
 export interface PublicMemberView {
   id: string;
   nickname: string;
@@ -242,6 +251,10 @@ export interface PublicMemberView {
   dumpsterCardCount: number;
   penaltyPulseActive: boolean;
   revealedColour?: CardColour | null;
+  /** Strictly populated ONLY for eliminated Crewmate spectators during PLAYING */
+  spectatorDetails?: SpectatorMemberDetails;
+  /** Decision 1B: Strictly populated ONLY for Crewmates during the 1.5s Quick Trade flash peek */
+  quickTradeFlashColour?: CardColour | null;
 }
 
 export interface SelfPrivateView {
@@ -292,6 +305,7 @@ export interface ClientRoomView {
   curseRemainingMs: number;
   quickTradeActive: boolean;
   quickTradeRemainingMs: number;
+  quickTradeFlashActive: boolean;
   dumpsterDive: {
     phase: "INTRO_ZOOM" | "ACTIVE";
     targetMemberId: string;

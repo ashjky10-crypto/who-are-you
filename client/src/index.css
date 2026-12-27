@@ -1,170 +1,166 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Space Grotesk", system-ui, -apple-system, sans-serif;
+  --font-display: "Barlow Condensed", system-ui, sans-serif;
+  --font-sans: "Barlow", system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
 }
 
-html,
-body,
-#root {
-  height: 100%;
-  background-color: #07070b;
-  color: #f4f4f5;
-  overflow-x: hidden;
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    background-color: #0b0c10;
+    color: #f3f4f6;
+    font-family: "Barlow", system-ui, sans-serif;
+    overflow-x: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  button:focus-visible {
+    outline: 2px solid #f59e0b;
+    outline-offset: 2px;
+  }
 }
 
-/* Carbon-weave tactical background inspired by Stitch mockup */
+/* Global stitched woven carbon gaming mat across the ENTIRE app */
 body {
-  background-color: #07070b;
+  background-color: #0b0c10;
   background-image:
-    radial-gradient(circle at 12% 16%, rgba(168, 85, 247, 0.14), transparent 34%),
-    radial-gradient(circle at 88% 14%, rgba(239, 68, 68, 0.15), transparent 35%),
-    radial-gradient(circle at 50% 96%, rgba(245, 158, 11, 0.10), transparent 42%),
-    repeating-linear-gradient(
-      45deg,
-      rgba(255, 255, 255, 0.018) 0px,
-      rgba(255, 255, 255, 0.018) 1px,
-      transparent 1px,
-      transparent 6px
-    ),
-    repeating-linear-gradient(
-      -45deg,
-      rgba(255, 255, 255, 0.014) 0px,
-      rgba(255, 255, 255, 0.014) 1px,
-      transparent 1px,
-      transparent 6px
-    );
+    radial-gradient(ellipse 62% 48% at 50% 82%, rgba(255, 29, 68, 0.18), transparent 70%),
+    radial-gradient(ellipse 40% 34% at 15% 20%, rgba(255, 29, 68, 0.08), transparent 70%),
+    radial-gradient(ellipse 40% 34% at 85% 20%, rgba(124, 58, 237, 0.08), transparent 70%),
+    url("./assets/images/table_carbon_bg.jpg");
+  background-size: cover;
+  background-position: center;
+  background-attachment: fixed;
   user-select: none;
   -webkit-tap-highlight-color: transparent;
 }
 
-/* Chamfered tactical panel surfaces */
+/* Frosted tactical dark panel surface (exact Google-AI-Studio style) */
 .hud-panel {
-  background: linear-gradient(160deg, rgba(22, 22, 30, 0.94), rgba(10, 10, 15, 0.96));
-  border: 1.5px solid rgba(161, 161, 170, 0.28);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.06),
-    0 8px 26px rgba(0, 0, 0, 0.52);
-  clip-path: polygon(
-    12px 0%, calc(100% - 12px) 0%,
-    100% 12px, 100% calc(100% - 12px),
-    calc(100% - 12px) 100%, 12px 100%,
-    0% calc(100% - 12px), 0% 12px
-  );
+  background: linear-gradient(180deg, rgba(24, 24, 30, 0.90) 0%, rgba(15, 16, 21, 0.94) 100%);
+  backdrop-filter: blur(8px);
 }
 
 .hud-chamfer-sm {
   clip-path: polygon(
-    8px 0%, calc(100% - 8px) 0%,
-    100% 8px, 100% calc(100% - 8px),
-    calc(100% - 8px) 100%, 8px 100%,
-    0% calc(100% - 8px), 0% 8px
+    10px 0,
+    calc(100% - 10px) 0,
+    100% 10px,
+    100% calc(100% - 10px),
+    calc(100% - 10px) 100%,
+    10px 100%,
+    0 calc(100% - 10px),
+    0 10px
   );
 }
 
-/* Outer frame glows (compatible with rounded or notched borders) */
+/* Exact Google-AI-Studio chamfer clip paths */
+.clip-chamfer-sm {
+  clip-path: polygon(
+    10px 0,
+    calc(100% - 10px) 0,
+    100% 10px,
+    100% calc(100% - 10px),
+    calc(100% - 10px) 100%,
+    10px 100%,
+    0 calc(100% - 10px),
+    0 10px
+  );
+}
+
+.clip-chamfer-left {
+  clip-path: polygon(
+    14px 0,
+    100% 0,
+    100% 100%,
+    14px 100%,
+    0 calc(100% - 14px),
+    0 14px
+  );
+}
+
+.clip-chamfer-right {
+  clip-path: polygon(
+    0 0,
+    calc(100% - 14px) 0,
+    100% 14px,
+    100% calc(100% - 14px),
+    calc(100% - 14px) 100%,
+    0 100%
+  );
+}
+
+.clip-neighbor-out {
+  clip-path: polygon(
+    0 12px,
+    12px 0,
+    calc(100% - 10px) 0,
+    100% 10px,
+    100% calc(100% - 14px),
+    calc(100% - 14px) 100%,
+    10px 100%,
+    0 calc(100% - 10px)
+  );
+}
+
+.clip-neighbor-in {
+  clip-path: polygon(
+    12px 0,
+    calc(100% - 10px) 0,
+    100% 10px,
+    100% calc(100% - 12px),
+    calc(100% - 12px) 100%,
+    12px 100%,
+    0 calc(100% - 12px),
+    0 12px
+  );
+}
+
 .glow-purple {
-  box-shadow:
-    0 0 22px rgba(168, 85, 247, 0.30),
-    inset 0 0 14px rgba(168, 85, 247, 0.12);
+  box-shadow: 0 0 24px rgba(139, 92, 246, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
 .glow-amber {
-  box-shadow:
-    0 0 22px rgba(245, 191, 56, 0.26),
-    inset 0 0 12px rgba(245, 191, 56, 0.09);
+  box-shadow: 0 0 22px rgba(245, 158, 11, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
 .glow-red {
-  box-shadow:
-    0 0 24px rgba(239, 68, 68, 0.36),
-    inset 0 0 14px rgba(239, 68, 68, 0.12);
+  box-shadow: 0 0 26px rgba(255, 29, 68, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
 .glow-emerald {
-  box-shadow:
-    0 0 22px rgba(16, 185, 129, 0.32),
-    inset 0 0 12px rgba(16, 185, 129, 0.10);
+  box-shadow: 0 0 24px rgba(16, 185, 129, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
-/* Double-framed metallic notch card (used for Neighbor IN/OUT & Dock) */
-.tactical-frame {
-  position: relative;
-  border-radius: 10px;
-  background: linear-gradient(165deg, rgba(20, 20, 28, 0.94), rgba(9, 9, 14, 0.97));
-  border: 1.5px solid rgba(255, 255, 255, 0.14);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.07),
-    0 10px 28px rgba(0, 0, 0, 0.55);
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
 }
 
-.tactical-frame-amber {
-  border-color: rgba(250, 204, 21, 0.72);
-  background: linear-gradient(160deg, rgba(44, 33, 8, 0.88), rgba(14, 12, 9, 0.95));
-  box-shadow:
-    0 0 18px rgba(250, 204, 21, 0.24),
-    inset 0 0 12px rgba(250, 204, 21, 0.10);
+/* ===== Keyframe Animations (exact Google-AI-Studio motion + game alerts) ===== */
+@keyframes ring-spin-slow {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
 }
 
-.tactical-frame-red {
-  border-color: rgba(248, 113, 113, 0.75);
-  background: linear-gradient(160deg, rgba(46, 12, 18, 0.90), rgba(14, 9, 12, 0.96));
-  box-shadow:
-    0 0 20px rgba(239, 68, 68, 0.28),
-    inset 0 0 12px rgba(239, 68, 68, 0.12);
+@keyframes ring-spin-fast {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
 }
 
-.tactical-frame-purple {
-  border-color: rgba(192, 132, 252, 0.76);
-  background: linear-gradient(160deg, rgba(35, 16, 56, 0.90), rgba(12, 10, 18, 0.96));
-  box-shadow:
-    0 0 20px rgba(168, 85, 247, 0.30),
-    inset 0 0 14px rgba(168, 85, 247, 0.12);
+@keyframes ring-spin-reverse {
+  from { transform: rotate(360deg); }
+  to { transform: rotate(0deg); }
 }
 
-.tactical-frame-dual {
-  border-color: rgba(236, 72, 153, 0.55);
-  background: linear-gradient(90deg, rgba(58, 14, 28, 0.92) 0%, rgba(28, 14, 48, 0.94) 50%, rgba(28, 22, 68, 0.92) 100%);
-  box-shadow:
-    0 0 22px rgba(236, 72, 153, 0.22),
-    inset 0 0 14px rgba(168, 85, 247, 0.14);
+@keyframes glow-breathe {
+  0%, 100% { opacity: 0.72; }
+  50% { opacity: 1; }
 }
 
-/* Top-center pill countdown bezel */
-.timer-pill {
-  background: linear-gradient(180deg, rgba(28, 28, 36, 0.96), rgba(11, 11, 16, 0.98));
-  border: 2px solid rgba(228, 228, 231, 0.62);
-  box-shadow:
-    0 0 18px rgba(0, 0, 0, 0.65),
-    inset 0 1px 2px rgba(255, 255, 255, 0.18),
-    inset 0 -3px 8px rgba(0, 0, 0, 0.55);
-}
-
-/* Tactical colour card gloss inner pane */
-.card-glass-pane {
-  box-shadow:
-    inset 0 0 18px rgba(255, 255, 255, 0.22),
-    inset 0 -8px 18px rgba(0, 0, 0, 0.26);
-}
-
-/* Tactical corner bracket accent */
-.bracket-corners {
-  background-image:
-    linear-gradient(to right, currentColor 2px, transparent 2px),
-    linear-gradient(to bottom, currentColor 2px, transparent 2px),
-    linear-gradient(to left, currentColor 2px, transparent 2px),
-    linear-gradient(to bottom, currentColor 2px, transparent 2px),
-    linear-gradient(to right, currentColor 2px, transparent 2px),
-    linear-gradient(to top, currentColor 2px, transparent 2px),
-    linear-gradient(to left, currentColor 2px, transparent 2px),
-    linear-gradient(to top, currentColor 2px, transparent 2px);
-  background-repeat: no-repeat;
-  background-size: 10px 10px;
-  background-position: 0 0, 0 0, 100% 0, 100% 0, 0 100%, 0 100%, 100% 100%, 100% 100%;
-}
-
-/* ===== Keyframe Animations ===== */
 @keyframes purpleWaveSweep {
   0% { transform: scale(0.2); opacity: 0.9; }
   100% { transform: scale(2.4); opacity: 0; }
@@ -177,20 +173,14 @@ body {
   50% { transform: scale(1.28); }
 }
 
-@keyframes spinCenter {
-  0% { transform: rotate(0deg) scale(0.85); }
-  50% { transform: rotate(360deg) scale(1.12); }
-  100% { transform: rotate(720deg) scale(0.85); }
-}
-
 @keyframes turnBulgePulse {
-  0%, 100% { transform: translate(-50%, -50%) scale(1.08); }
-  50% { transform: translate(-50%, -50%) scale(1.22); }
+  0%, 100% { transform: translate(-50%, -50%) scale(1.04); }
+  50% { transform: translate(-50%, -50%) scale(1.20); }
 }
 
-@keyframes radarSpinSlow {
-  0% { transform: rotate(0deg); }
-  100% { transform: rotate(360deg); }
+@keyframes holderBlinkRed {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(255, 41, 77, 0.95); transform: translate(-50%, -50%) scale(1.05); }
+  50% { box-shadow: 0 0 0 14px rgba(255, 41, 77, 0); transform: translate(-50%, -50%) scale(1.22); }
 }
 
 @keyframes arcDash {
@@ -201,11 +191,6 @@ body {
 @keyframes notifIn {
   0% { opacity: 0; transform: translateY(-6px) scale(0.97); }
   100% { opacity: 1; transform: translateY(0) scale(1); }
-}
-
-@keyframes holderBlinkRed {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.9); transform: translate(-50%, -50%) scale(1.06); }
-  50% { box-shadow: 0 0 0 14px rgba(239, 68, 68, 0); transform: translate(-50%, -50%) scale(1.22); }
 }
 
 @keyframes penaltyRedBorder {
@@ -233,15 +218,52 @@ body {
   80% { transform: translate(4px, 3px); }
 }
 
+@keyframes readyBorderGlow {
+  0%, 100% { box-shadow: inset 0 0 14px rgba(255, 41, 77, 0.32), 0 0 14px rgba(255, 41, 77, 0.28); }
+  50% { box-shadow: inset 0 0 24px rgba(255, 70, 96, 0.65), 0 0 26px rgba(255, 41, 77, 0.58); }
+}
+
+@keyframes spectatorZoomIn {
+  0% { opacity: 0; transform: scale(0.84) translateY(10px); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+@keyframes spectatorNodeReveal {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.45); filter: blur(6px); }
+  65% { opacity: 1; transform: translate(-50%, -50%) scale(1.12); filter: blur(0px); }
+  100% { opacity: 1; transform: translate(-50%, -50%) scale(1); filter: blur(0px); }
+}
+
+@keyframes spectatorRowReveal {
+  0% { opacity: 0; transform: translateX(12px); }
+  100% { opacity: 1; transform: translateX(0); }
+}
+
+.anim-spectator-zoom { animation: spectatorZoomIn 0.65s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.anim-spectator-node { animation: spectatorNodeReveal 0.65s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.anim-spectator-row { animation: spectatorRowReveal 0.45s cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+.animate-ring-slow { animation: ring-spin-slow 46s linear infinite; }
+.animate-ring-fast { animation: ring-spin-fast 6s linear infinite; }
+.animate-ring-reverse { animation: ring-spin-reverse 34s linear infinite; }
+.animate-glow-breathe { animation: glow-breathe 2.6s ease-in-out infinite; }
 .anim-purple-wave { animation: purpleWaveSweep 1.6s ease-out forwards; }
 .anim-heartbeat { animation: heartbeatPulse 0.9s ease-in-out infinite; }
-.anim-spin-center { animation: spinCenter 1.9s cubic-bezier(0.4, 0, 0.2, 1) infinite; }
 .anim-turn-bulge { animation: turnBulgePulse 1.15s ease-in-out infinite; }
-.anim-radar-spin { animation: radarSpinSlow 16s linear infinite; }
+.anim-holder-red { animation: holderBlinkRed 0.65s ease-in-out infinite; }
 .anim-arc-dash { stroke-dasharray: 8 6; animation: arcDash 1.1s linear infinite; }
 .anim-notif-in { animation: notifIn 0.22s ease-out forwards; }
-.anim-holder-red { animation: holderBlinkRed 0.65s ease-in-out infinite; }
 .anim-penalty-border { animation: penaltyRedBorder 0.55s ease-in-out infinite; }
 .anim-x-slam { animation: xMarkSlam 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
 .anim-count-pop { animation: countPop 0.9s ease-out infinite; }
 .anim-hit-shake { animation: hitShake 0.36s ease-in-out; }
+.anim-ready-glow { animation: readyBorderGlow 1.1s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-ring-slow,
+  .animate-ring-fast,
+  .animate-ring-reverse,
+  .animate-glow-breathe {
+    animation: none !important;
+  }
+}

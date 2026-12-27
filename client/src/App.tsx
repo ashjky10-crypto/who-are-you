@@ -102,6 +102,13 @@ export function App() {
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState<"code" | "link" | null>(null);
   const [aboutOpen, setAboutOpen] = useState(false);
+
+  // Auto-dismiss error toast after 3.5s so Imposter/Crew alerts NEVER stay stuck on screen!
+  useEffect(() => {
+    if (!error) return;
+    const tid = setTimeout(() => setError(null), 3500);
+    return () => clearTimeout(tid);
+  }, [error]);
   const [scannerOpen, setScannerOpen] = useState(false);
   const [isPortrait, setIsPortrait] = useState(false);
   const [dismissPortrait, setDismissPortrait] = useState(false);
@@ -505,9 +512,13 @@ export function App() {
         </header>
 
         {error && (
-          <div className="mx-auto w-full max-w-4xl rounded-xl border border-red-500/50 bg-red-950/70 px-3 py-1.5 text-center text-xs font-semibold text-red-200">
-            {error}
-          </div>
+          <button
+            type="button"
+            onClick={() => setError(null)}
+            className="mx-auto w-full max-w-4xl rounded-xl border border-red-500/50 bg-red-950/75 px-3 py-1.5 text-center text-xs font-semibold text-red-200 hover:bg-red-900/75 transition"
+          >
+            {error} <span className="ml-2 opacity-60">✕</span>
+          </button>
         )}
 
         <PowerUpPickScreen
@@ -531,9 +542,13 @@ export function App() {
           <PortraitHint onDismiss={() => setDismissPortrait(true)} />
         )}
         {error && (
-          <div className="fixed left-1/2 top-20 z-50 -translate-x-1/2 rounded-xl border border-red-500/60 bg-red-950/95 px-4 py-1.5 text-xs font-bold text-red-200 shadow-2xl">
-            {error}
-          </div>
+          <button
+            type="button"
+            onClick={() => setError(null)}
+            className="fixed left-1/2 top-20 z-50 -translate-x-1/2 rounded-xl border border-red-500/60 bg-red-950/95 px-4 py-1.5 text-xs font-bold text-red-200 shadow-2xl hover:bg-red-900/95 transition"
+          >
+            {error} <span className="ml-2 opacity-70">✕</span>
+          </button>
         )}
         <GameBoard
           room={room}

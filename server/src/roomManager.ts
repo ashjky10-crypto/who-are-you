@@ -47,6 +47,8 @@ export class RoomManager {
   private socketMembers = new Map<string, { code: string; memberId: string }>();
   private peekTimers = new Map<string, ReturnType<typeof setTimeout>>();
   private botPickTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  private botKillDueAt = new Map<string, number>();
+  private botQuickTradeLastAt = new Map<string, number>();
   public readonly devBotsEnabled: boolean;
   private onRoomChanged: ((state: RoomState) => void) | null = null;
 
@@ -75,17 +77,127 @@ export class RoomManager {
           if (tickGameTimers(room, now)) {
             dirty = true;
           }
+
+          // Dev Bot Imposter AI: smart target selection (closest Crewmate to winning!)
+          if (this.devBotsEnabled) {
+            const imp = room.members.find((m) => m.role === "IMPOSTER");
+            if (imp?.isBot) {
+              // At 0:00 kill pause, wait 1.1s then kill the Crewmate closest to winning
+              if (room.killSequence?.phase === "WAITING_FOR_KILL" && room.curseRemainingMs <= 0) {
+                const due = this.botKillDueAt.get(code);
+                if (due === undefined) {
+                  this.botKillDueAt.set(code, now + 1100);
+                } else if (now >= due) {
+                  this.botKillDueAt.delete(code);
+                  const targets = room.members.filter(
+                    (m) => m.isPlaying && m.role === "CREWMATE" && m.alive
+                  );
+                  if (targets.length > 0) {
+                    const ranked = targets
+                      .map((m) => ({
+                        m,
+                        score: m.assignedColour
+                          ? m.colourCards.filter((c) => c.colour === m.assignedColour).length
+                          : 0,
+                        jitter: Math.random(),
+                      }))
+                      .sort((a, b) => b.score - a.score || b.jitter - a.jitter);
+                    const killRes = performKill(room, imp.id, ranked[0].m.id, now);
+                    if (killRes.ok) dirty = true;
+                  }
+                }
+              } else {
+                this.botKillDueAt.delete(code);
+              }
+
+              // Mid-round: use Impending Death once unlocked if any Crewmate is 1 card from winning!
+              const impDeathCard = imp.powerUps.find((p) => p.powerUp === "IMPENDING_DEATH");
+              if (
+                impDeathCard &&
+                !room.killSequence &&
+                !room.activeAnimation &&
+                room.killRemainingMs > 2000 &&
+                room.killRemainingMs <= 15_000
+              ) {
+                const threats = room.members.filter(
+                  (m) =>
+                    m.isPlaying &&
+                    m.role === "CREWMATE" &&
+                    m.alive &&
+                    m.assignedColour &&
+                    m.colourCards.filter((c) => c.colour === m.assignedColour).length >=
+                      room.roundCrewCount - 1
+                );
+                if (threats.length > 0) {
+                  const res = usePowerUp(
+                    room,
+                    imp.id,
+                    impDeathCard.id,
+                    { targetMemberId: threats[0].id },
+                    Math.random,
+                    now
+                  );
+                  if (res.ok) dirty = true;
+                }
+              }
+            }
+          }
+
+          // Smart Bot Crewmates during Quick Trade: pass a non-matching card to someone < N cards!
+          if (this.devBotsEnabled && room.quickTradeRemainingMs > 500 && !room.killSequence) {
+            const last = this.botQuickTradeLastAt.get(code) ?? 0;
+            if (now - last >= 1100) {
+              const botCrews = room.members.filter(
+                (m) => m.isPlaying && m.role === "CREWMATE" && m.alive && m.isBot
+              );
+              const receivers = room.members.filter(
+                (m) =>
+                  m.isPlaying &&
+                  m.role === "CREWMATE" &&
+                  m.alive &&
+                  m.colourCards.length < room.roundCrewCount
+              );
+              for (const bot of botCrews) {
+                const nonMatch = bot.colourCards.find((c) => c.colour !== bot.assignedColour);
+                const dest = receivers.find((r) => r.id !== bot.id);
+                if (nonMatch && dest) {
+                  const res = passCard(room, bot.id, nonMatch.id, dest.id, now);
+                  if (res.ok) {
+                    this.botQuickTradeLastAt.set(code, now);
+                    dirty = true;
+                    break;
+                  }
+                }
+              }
+            }
+          } else {
+            this.botQuickTradeLastAt.delete(code);
+          }
+
+          // Smart turn passing: bot Crewmates keep matches & pass junk / Dumpster cards!
           if (
             room.currentTurnMemberId &&
             room.turnDeadlineAt &&
             room.quickTradeRemainingMs <= 0 &&
+            !room.killSequence &&
             (!room.dumpsterDive || room.dumpsterDive.phase === "ACTIVE")
           ) {
             const active = room.members.find((m) => m.id === room.currentTurnMemberId);
-            const shouldAuto = active?.isBot
-              ? now >= room.turnDeadlineAt - 2800
-              : now >= room.turnDeadlineAt;
-            if (shouldAuto && autoPassCurrentTurn(room, Math.random, now)) {
+            if (active?.isBot) {
+              if (now >= room.turnDeadlineAt - 2800) {
+                let smartPassed = false;
+                if (room.dumpsterDive?.phase === "ACTIVE" && active.dumpsterCards.length > 0) {
+                  smartPassed = passCard(room, active.id, active.dumpsterCards[0].id, undefined, now).ok;
+                } else if (active.colourCards.length > 0) {
+                  const nonMatch = active.colourCards.find((c) => c.colour !== active.assignedColour);
+                  const chosen = nonMatch ?? active.colourCards[0];
+                  smartPassed = passCard(room, active.id, chosen.id, undefined, now).ok;
+                }
+                if (smartPassed || autoPassCurrentTurn(room, Math.random, now)) {
+                  dirty = true;
+                }
+              }
+            } else if (now >= room.turnDeadlineAt && autoPassCurrentTurn(room, Math.random, now)) {
               dirty = true;
             }
           }
@@ -110,6 +222,8 @@ export class RoomManager {
     const bt = this.botPickTimers.get(code);
     if (bt) clearTimeout(bt);
     this.botPickTimers.delete(code);
+    this.botKillDueAt.delete(code);
+    this.botQuickTradeLastAt.delete(code);
   }
 
   private scheduleExactPeekEnd(room: RoomState): void {

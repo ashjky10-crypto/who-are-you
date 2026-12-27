@@ -505,4 +505,181 @@ describe("Upgrades 1, 2 & 3 — Shapes, Rematch & Recap", () => {
       counts: { LIFE: 2 },
     });
   });
+
+  it("Eliminated Crewmate spectator receives full colour details, strictly hidden from living Crew & Imposter", () => {
+    const { state, impId, now } = setupLiveGame({ crewPws: ["CURSE"] });
+    const crew = getLivingCrewmates(state);
+    const victim = crew[0];
+    const survivor = crew[1];
+
+    // Kill victim
+    state.killRemainingMs = 0;
+    state.curseRemainingMs = 0;
+    performKill(state, impId, victim.id, now + 1000);
+    expect(victim.alive).toBe(false);
+
+    const deadView = projectRoomForMember(state, victim.id, false, now + 1100);
+    const aliveView = projectRoomForMember(state, survivor.id, false, now + 1100);
+    const impView = projectRoomForMember(state, impId, false, now + 1100);
+
+    expect(deadView.members.find((m) => m.id === survivor.id)?.spectatorDetails?.assignedColour).toBe(
+      survivor.assignedColour
+    );
+    expect(aliveView.members.find((m) => m.id === victim.id)?.spectatorDetails).toBeUndefined();
+    expect(aliveView.members.find((m) => m.id === survivor.id)?.spectatorDetails).toBeUndefined();
+    expect(impView.members.find((m) => m.id === survivor.id)?.spectatorDetails).toBeUndefined();
+  });
+
+  it("When bots are present, ALL Crew power-ups are dealt exclusively to non-bot players", () => {
+    const now = 200_000;
+    const created = createRoom({
+      code: "BOTPW2",
+      mode: "ONLINE",
+      creatorNickname: "HumanHost",
+      creatorId: "h0",
+      creatorToken: "th0",
+      now,
+    });
+    if (!created.ok) throw new Error(created.error);
+    const { state } = created.value;
+
+    // 1 human Crewmate + 3 bot Crewmates + 1 human Imposter
+    joinOrReconnectMember(state, { nickname: "RealCrew", token: "tr", memberId: "real1", now: now + 1 });
+    addDevBot(state, { botId: "b1", botToken: "tb1", devBotsEnabled: true, now: now + 2 });
+    addDevBot(state, { botId: "b2", botToken: "tb2", devBotsEnabled: true, now: now + 3 });
+    addDevBot(state, { botId: "b3", botToken: "tb3", devBotsEnabled: true, now: now + 4 });
+
+    updateRoomSettings(
+      state,
+      "h0",
+      { imposterPickMode: "HOST_PICK", chosenImposterId: "h0" },
+      now + 5
+    );
+    startLobbyMatch(state, "h0", () => 0.1, now + 6);
+    setCrewPowerUps(state, "real1", ["LIFE", "CURSE", "QUICK_TRADE"], now + 7);
+    confirmCrewPowerUps(state, "real1", now + 8);
+    finishImposterPeek(state, now + 2000);
+    confirmImposterPowerUpsAndDeal(state, "h0", ["BLIND_OUT"], () => 0.2, now + 2100);
+
+    const realCrew = state.members.find((m) => m.id === "real1")!;
+    const botCrews = state.members.filter((m) => m.isBot && m.role === "CREWMATE");
+
+    expect(realCrew.powerUps.length).toBe(3);
+    for (const bot of botCrews) {
+      expect(bot.powerUps.length).toBe(0);
+    }
+  });
+
+  it("Life ONLY saves the specific Crewmate holding it — killing someone without Life kills them immediately", () => {
+    const { state, impId, now } = setupLiveGame({ crewPws: ["LIFE"] });
+    const crew = getLivingCrewmates(state);
+    const holder = crew.find((m) => m.powerUps.some((p) => p.powerUp === "LIFE"))!;
+    const unprotected = crew.find((m) => m.id !== holder.id)!;
+
+    state.killRemainingMs = 0;
+    state.curseRemainingMs = 0;
+    const res = performKill(state, impId, unprotected.id, now + 1000);
+    expect(res.ok).toBe(true);
+    if (res.ok) expect(res.value.savedByLife).toBe(false);
+    expect(unprotected.alive).toBe(false);
+    expect(holder.alive).toBe(true);
+    expect(holder.powerUps.some((p) => p.powerUp === "LIFE")).toBe(true);
+  });
+
+  it("1B: Quick Trade 1.5s colour flash peek is visible ONLY to Crewmates, NEVER Imposter, and expires after 1.5s", () => {
+    const { state, impId, now } = setupLiveGame({ crewPws: ["QUICK_TRADE"] });
+    const crew = getLivingCrewmates(state);
+    const holder = crew.find((m) => m.powerUps.some((p) => p.powerUp === "QUICK_TRADE"))!;
+    const other = crew.find((m) => m.id !== holder.id)!;
+    const qt = holder.powerUps.find((p) => p.powerUp === "QUICK_TRADE")!;
+
+    expect(usePowerUp(state, holder.id, qt.id, undefined, undefined, now + 500).ok).toBe(true);
+
+    // During 1.5s window: Crew sees flash colours, Imposter NEVER does!
+    const crewView = projectRoomForMember(state, holder.id, false, now + 800);
+    const impView = projectRoomForMember(state, impId, false, now + 800);
+    expect(crewView.quickTradeFlashActive).toBe(true);
+    expect(crewView.members.find((m) => m.id === other.id)?.quickTradeFlashColour).toBe(
+      other.assignedColour
+    );
+    expect(impView.quickTradeFlashActive).toBe(false);
+    expect(impView.members.find((m) => m.id === other.id)?.quickTradeFlashColour).toBeUndefined();
+
+    // After 1.5s window: expires cleanly even while Quick Trade stays active!
+    state.lastTickAt = now + 800;
+    tickGameTimers(state, now + 2200);
+    const crewAfter = projectRoomForMember(state, holder.id, false, now + 2200);
+    expect(crewAfter.quickTradeActive).toBe(true);
+    expect(crewAfter.quickTradeFlashActive).toBe(false);
+    expect(crewAfter.members.find((m) => m.id === other.id)?.quickTradeFlashColour).toBeUndefined();
+  });
+
+  it("Option A (anti-loop): 2-player 3 vs 7 (N=5) skips the <N holder and resolves cleanly to 5 vs 5 win", () => {
+    const { state, now } = setupLiveGame({ crewCount: 5, crewPws: [] });
+    const crew = getLivingCrewmates(state);
+    // Eliminate 3 Crewmates so exactly 2 remain with roundCrewCount = 5
+    for (let i = 2; i < crew.length; i++) {
+      crew[i].alive = false;
+      crew[i].colourCards = [];
+    }
+    const [a, b] = getLivingCrewmates(state);
+    a.colourCards = Array.from({ length: 3 }, (_, i) => ({
+      id: `a_${i}`,
+      kind: "COLOUR" as const,
+      colour: a.assignedColour!,
+    }));
+    b.colourCards = [
+      ...Array.from({ length: 5 }, (_, i) => ({
+        id: `b_own_${i}`,
+        kind: "COLOUR" as const,
+        colour: b.assignedColour!,
+      })),
+      { id: "b_give_1", kind: "COLOUR" as const, colour: a.assignedColour! },
+      { id: "b_give_2", kind: "COLOUR" as const, colour: a.assignedColour! },
+    ];
+    state.currentTurnMemberId = b.id;
+
+    // B passes first A-card -> A=4, B=6 -> A is STILL < 5 so A is skipped, turn returns to B!
+    const r1 = passCard(state, b.id, "b_give_1", undefined, now + 100);
+    expect(r1.ok).toBe(true);
+    expect(a.colourCards).toHaveLength(4);
+    expect(b.colourCards).toHaveLength(6);
+    expect(state.currentTurnMemberId).toBe(b.id);
+    expect(state.lastPassNote).toContain("skipped");
+
+    // B passes second A-card -> A=5, B=5 -> instant Crew win!
+    const r2 = passCard(state, b.id, "b_give_2", undefined, now + 200);
+    expect(r2.ok && r2.value.won).toBe(true);
+    expect(state.phase).toBe("ENDED");
+    expect(state.winner).toBe("CREW");
+  });
+
+  it("Option A (anti-loop): skips <N holder when Quick Trade ends and in multi-player turns", () => {
+    const { state, now } = setupLiveGame({ crewCount: 4, crewPws: ["QUICK_TRADE"] });
+    const qtHolder = getLivingCrewmates(state).find((m) =>
+      m.powerUps.some((p) => p.powerUp === "QUICK_TRADE")
+    )!;
+    const other = getLivingCrewmates(state).find((m) => m.id !== qtHolder.id)!;
+    const qtId = qtHolder.powerUps.find((p) => p.powerUp === "QUICK_TRADE")!.id;
+
+    state.currentTurnMemberId = qtHolder.id;
+    expect(usePowerUp(state, qtHolder.id, qtId, undefined, undefined, now + 100).ok).toBe(true);
+    // qtHolder trades 1 card away -> drops to 3 (< 4)
+    expect(passCard(state, qtHolder.id, qtHolder.colourCards[0].id, other.id, now + 200).ok).toBe(true);
+    expect(qtHolder.colourCards).toHaveLength(3);
+
+    // Quick Trade expires -> turn MUST skip qtHolder (< 4) to a Crewmate with >= 4 cards
+    state.activeAnimation = null;
+    state.lastTickAt = now + 200;
+    state.quickTradeRemainingMs = 300;
+    tickGameTimers(state, now + 600);
+
+    const newTurnMember = state.members.find((m) => m.id === state.currentTurnMemberId)!;
+    expect(newTurnMember.id).not.toBe(qtHolder.id);
+    expect(newTurnMember.colourCards.length).toBeGreaterThanOrEqual(state.roundCrewCount);
+
+    // Direct pass by a <N player is rejected if somehow attempted
+    const forced = passCard(state, qtHolder.id, qtHolder.colourCards[0].id, undefined, now + 700);
+    expect(forced.ok).toBe(false);
+  });
 });

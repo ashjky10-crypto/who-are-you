@@ -34,6 +34,7 @@ export const KILL_COUNTDOWN_MS = 20_000; // 20s kill countdown (restarts ONLY af
 export const IMPENDING_DEATH_ELAPSED_MS = 5_000; // Usable once 5s have elapsed (<= 15s left)
 export const CURSE_DURATION_MS = 10_000; // Adds +10s and locks Imposter except Impending Death
 export const QUICK_TRADE_PENALTY_MS = 2_000; // -2s once total if any Crewmate ends with > N cards
+export const QUICK_TRADE_FLASH_MS = 1_500; // 1B: 1.5s Crew-only colour flash peek at QT start
 
 // Animation durations (every animation strictly < 3s!)
 export const ANIM_NORMAL_KILL_MS = 1800;
