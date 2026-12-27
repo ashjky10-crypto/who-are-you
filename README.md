@@ -46,12 +46,12 @@ npm run dev
 ### Verification
 
 ```bash
-npm test          # Vitest unit tests (19/19 passing)
+npm test          # Vitest unit tests (26/26 passing)
 npm run typecheck # Shared + Server + Client strict TypeScript checks
 npm run build     # Builds client/dist & server/dist for production
 ```
 
-> Dev-only bots are enabled **only** outside production (`NODE_ENV !== "production"` and `ENABLE_DEV_BOTS !== "false"`). They are completely disabled on Render / public builds.
+> AI bots are enabled by default (`ENABLE_DEV_BOTS !== "false"`). Set `ENABLE_DEV_BOTS=false` if you ever want to disable them.
 
 ---
 
@@ -62,5 +62,5 @@ npm run build     # Builds client/dist & server/dist for production
    - **Build Command:** `npm ci --include=dev && npm run build`
    - **Start Command:** `npm start`
    - **Health Check Path:** `/api/health`
-   - **Env Vars:** `NODE_ENV=production`, `ENABLE_DEV_BOTS=false`
+   - **Env Vars:** `NODE_ENV=production`, `ENABLE_DEV_BOTS=true`
 3. Render serves both the built Vite frontend and Socket.IO WebSockets from a single HTTPS URL (enabling real rear-camera QR scanning on mobile phones!).

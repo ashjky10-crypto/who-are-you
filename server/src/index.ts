@@ -28,8 +28,7 @@ const __dirname = path.dirname(__filename);
 
 const PORT = Number(process.env.PORT ?? 3001);
 const isProduction = process.env.NODE_ENV === "production";
-const devBotsEnabled =
-  !isProduction && process.env.ENABLE_DEV_BOTS !== "false";
+const devBotsEnabled = process.env.ENABLE_DEV_BOTS !== "false";
 
 const corsOrigin = process.env.CORS_ORIGIN
   ? process.env.CORS_ORIGIN.split(",").map((s) => s.trim())

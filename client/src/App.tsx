@@ -709,9 +709,9 @@ export function App() {
                   type="button"
                   onClick={handleAddBot}
                   className="inline-flex items-center gap-1 rounded-lg border border-cyan-400/50 bg-cyan-950/40 px-2.5 py-1 font-mono text-[10px] font-bold uppercase text-cyan-200 hover:bg-cyan-900/50"
-                  title="Development testing only — disabled in production builds"
+                  title="Add an AI bot to fill an empty seat"
                 >
-                  <UserPlus className="h-3 w-3" /> Dev Bot
+                  <UserPlus className="h-3 w-3" /> Add Bot
                 </button>
               )}
             </div>
