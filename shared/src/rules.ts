@@ -1587,6 +1587,29 @@ export function projectRoomForMember(
           }))
       : null;
 
+  // Privacy-safe aggregate team count ONLY for Crewmates & Host (strictly null for Imposter!)
+  let crewTeamPowerUpsRemaining: ClientRoomView["crewTeamPowerUpsRemaining"] = null;
+  if (
+    state.phase === "PLAYING" &&
+    self &&
+    (self.role === "CREWMATE" || self.isHost) &&
+    self.role !== "IMPOSTER"
+  ) {
+    const counts: Partial<Record<CrewPowerUpType, number>> = {};
+    let total = 0;
+    for (const m of state.members) {
+      if (m.role !== "CREWMATE" || !m.alive) continue;
+      for (const p of m.powerUps) {
+        if (p.powerUp in CREW_POWERUP_CATALOG) {
+          const t = p.powerUp as CrewPowerUpType;
+          counts[t] = (counts[t] ?? 0) + 1;
+          total += 1;
+        }
+      }
+    }
+    crewTeamPowerUpsRemaining = { total, counts };
+  }
+
   return {
     code: state.code,
     phase: state.phase,
@@ -1667,6 +1690,7 @@ export function projectRoomForMember(
     killSequence: state.killSequence ? { ...state.killSequence } : null,
     activeAnimation: state.activeAnimation,
     hostCrewPowerUps,
+    crewTeamPowerUpsRemaining,
     winner: state.winner,
     winReason: state.winReason,
     recap:

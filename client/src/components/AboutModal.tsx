@@ -15,7 +15,7 @@ export function AboutModal({ open, onClose }: AboutModalProps) {
       onClick={onClose}
     >
       <div
-        className="w-full max-w-lg rounded-3xl border-2 border-purple-400/50 bg-[#09090f] p-6 shadow-2xl glow-purple"
+        className="hud-panel w-full max-w-lg border-2 border-purple-400/60 p-6 shadow-2xl glow-purple"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-3 border-b border-zinc-800 pb-3">

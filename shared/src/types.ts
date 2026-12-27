@@ -306,6 +306,11 @@ export interface ClientRoomView {
     nickname: string;
     powerUps: PowerUpCard[];
   }> | null;
+  /** Aggregate team remaining Crew power-ups (strictly null for Imposter — never leaks holders!) */
+  crewTeamPowerUpsRemaining: {
+    total: number;
+    counts: Partial<Record<CrewPowerUpType, number>>;
+  } | null;
   // Win state
   winner: "CREW" | "IMPOSTER" | null;
   winReason: string | null;

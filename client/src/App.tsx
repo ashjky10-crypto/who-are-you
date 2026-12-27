@@ -562,7 +562,7 @@ export function App() {
         )}
 
         {/* Compact Top Bar */}
-        <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-2xl border border-zinc-800 bg-[#09090f]/90 px-3.5 py-2">
+        <header className="hud-chamfer-sm flex shrink-0 flex-wrap items-center justify-between gap-2 border border-zinc-700/80 bg-[#0d0d14]/92 px-3.5 py-2 shadow-lg">
           <div className="flex items-center gap-2.5">
             <span className="text-sm font-black tracking-tight text-zinc-100">
               Who Are You?
@@ -612,7 +612,7 @@ export function App() {
         {/* Landscape 3-Panel Grid */}
         <main className="grid flex-1 min-h-0 gap-2.5 md:grid-cols-12">
           {/* LEFT: QR + Room Code + Limits */}
-          <section className="flex flex-col items-center justify-between rounded-2xl border-2 border-amber-400/45 bg-[#09090f]/95 p-3.5 glow-amber md:col-span-3">
+          <section className="hud-panel flex flex-col items-center justify-between border-2 border-amber-400/55 p-3.5 glow-amber md:col-span-3">
             <div className="text-center">
               <p className="font-mono text-[9px] font-bold uppercase tracking-[0.26em] text-amber-300">
                 Room Code
@@ -677,7 +677,7 @@ export function App() {
           </section>
 
           {/* CENTRE: Player List */}
-          <section className="flex flex-col rounded-2xl border-2 border-purple-400/45 bg-[#09090f]/95 p-3.5 glow-purple md:col-span-5">
+          <section className="hud-panel flex flex-col border-2 border-purple-400/55 p-3.5 glow-purple md:col-span-5">
             <div className="flex items-center justify-between gap-2 border-b border-zinc-800 pb-2">
               <div className="flex items-center gap-2">
                 <Users className="h-4 w-4 text-purple-300" />
@@ -784,7 +784,7 @@ export function App() {
           </section>
 
           {/* RIGHT: Host Settings */}
-          <section className="flex flex-col justify-between rounded-2xl border-2 border-zinc-700/80 bg-[#09090f]/95 p-3.5 md:col-span-4">
+          <section className="hud-panel flex flex-col justify-between border-2 border-zinc-700/80 p-3.5 md:col-span-4">
             <div className="space-y-2.5 overflow-y-auto">
               <div className="flex items-center justify-between border-b border-zinc-800 pb-1.5">
                 <h2 className="font-mono text-[11px] font-black uppercase tracking-widest text-zinc-200">
@@ -1054,7 +1054,7 @@ export function App() {
       <main className="mx-auto my-auto grid w-full max-w-5xl gap-5 py-4 md:grid-cols-12 items-stretch">
         {/* Direct QR Join landing: focus straight on Join Room */}
         {isDirectJoinRoute && joinCode ? (
-          <div className="md:col-span-6 md:col-start-4 flex flex-col justify-between rounded-3xl border-2 border-amber-400/70 bg-[#09090f]/95 p-6 glow-amber">
+          <div className="hud-panel md:col-span-6 md:col-start-4 flex flex-col justify-between border-2 border-amber-400/75 p-6 glow-amber">
             <div>
               <div className="flex items-center justify-between">
                 <p className="font-mono text-[10px] font-bold uppercase tracking-[0.24em] text-amber-300">
@@ -1108,7 +1108,7 @@ export function App() {
         {/* Create Room */}
         <form
           onSubmit={handleCreateRoom}
-          className="flex flex-col justify-between rounded-3xl border-2 border-purple-400/50 bg-[#09090f]/95 p-5 sm:p-6 glow-purple md:col-span-6"
+          className="hud-panel flex flex-col justify-between border-2 border-purple-400/60 p-5 sm:p-6 glow-purple md:col-span-6"
         >
           <div>
             <p className="font-mono text-[10px] font-bold uppercase tracking-[0.24em] text-purple-300">
@@ -1177,7 +1177,7 @@ export function App() {
         </form>
 
         {/* Join Room */}
-        <div className="flex flex-col justify-between rounded-3xl border-2 border-amber-400/50 bg-[#09090f]/95 p-5 sm:p-6 glow-amber md:col-span-6">
+        <div className="hud-panel flex flex-col justify-between border-2 border-amber-400/60 p-5 sm:p-6 glow-amber md:col-span-6">
           <div>
             <p className="font-mono text-[10px] font-bold uppercase tracking-[0.24em] text-amber-300">
               Use Your Phone

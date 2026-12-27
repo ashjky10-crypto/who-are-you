@@ -98,7 +98,7 @@ export function PowerUpPickScreen({
     };
 
     return (
-      <div className="mx-auto my-auto flex w-full max-w-4xl flex-col gap-3 rounded-3xl border-2 border-purple-400/55 bg-[#09090f]/95 p-4 sm:p-6 glow-purple">
+      <div className="hud-panel mx-auto my-auto flex w-full max-w-4xl flex-col gap-3 border-2 border-purple-400/60 p-4 sm:p-6 glow-purple">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800 pb-3">
           <div>
             <p className="font-mono text-[10px] font-bold uppercase tracking-[0.24em] text-purple-300">
@@ -214,7 +214,7 @@ export function PowerUpPickScreen({
   // ---------- 2. STRICT 1-SECOND IMPOSTER PEEK ----------
   if (room.phase === "IMPOSTER_PEEK") {
     return (
-      <div className="mx-auto my-auto flex w-full max-w-2xl flex-col items-center rounded-3xl border-2 border-red-500/80 bg-red-950/40 p-6 text-center glow-red">
+      <div className="hud-panel mx-auto my-auto flex w-full max-w-2xl flex-col items-center border-2 border-red-500/85 p-6 text-center glow-red">
         <Eye className="h-11 w-11 text-red-400 animate-pulse" />
         <p className="mt-2 font-mono text-[10px] font-bold uppercase tracking-[0.26em] text-red-300">
           Setup Step 2 of 3 • {(peekMs / 1000).toFixed(2)}s left
@@ -273,7 +273,7 @@ export function PowerUpPickScreen({
   };
 
   return (
-    <div className="mx-auto my-auto flex w-full max-w-4xl flex-col gap-3 rounded-3xl border-2 border-red-500/60 bg-[#09090f]/95 p-4 sm:p-6 glow-red">
+    <div className="hud-panel mx-auto my-auto flex w-full max-w-4xl flex-col gap-3 border-2 border-red-500/70 p-4 sm:p-6 glow-red">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800 pb-3">
         <div>
           <p className="font-mono text-[10px] font-bold uppercase tracking-[0.24em] text-red-300">

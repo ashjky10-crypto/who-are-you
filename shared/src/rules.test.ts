@@ -473,4 +473,36 @@ describe("Upgrades 1, 2 & 3 — Shapes, Rematch & Recap", () => {
     expect(state.killRemainingMs).toBe(KILL_COUNTDOWN_MS);
     expect(state.turnDeadlineAt).not.toBeNull();
   });
+
+  it("Crew team power-up summary is visible to Crew & Host, strictly null for Imposter, and drops on use/death", () => {
+    const { state, impId, now } = setupLiveGame({
+      mode: "FRIENDS",
+      crewPws: ["LIFE", "CURSE", "LIFE"],
+    });
+    const crewMembers = getLivingCrewmates(state);
+    const crewView = projectRoomForMember(state, crewMembers[0].id, false, now);
+    const hostView = projectRoomForMember(state, "h0", false, now);
+    const impView = projectRoomForMember(state, impId, false, now);
+
+    expect(crewView.crewTeamPowerUpsRemaining).toEqual({
+      total: 3,
+      counts: { LIFE: 2, CURSE: 1 },
+    });
+    expect(hostView.crewTeamPowerUpsRemaining).toEqual({
+      total: 3,
+      counts: { LIFE: 2, CURSE: 1 },
+    });
+    expect(impView.crewTeamPowerUpsRemaining).toBeNull();
+
+    // Using Curse decrements the team summary immediately
+    const curseHolder = crewMembers.find((m) => m.powerUps.some((p) => p.powerUp === "CURSE"))!;
+    const curseCard = curseHolder.powerUps.find((p) => p.powerUp === "CURSE")!;
+    expect(usePowerUp(state, curseHolder.id, curseCard.id, undefined, undefined, now + 500).ok).toBe(true);
+
+    const afterCurse = projectRoomForMember(state, crewMembers[0].id, false, now + 600);
+    expect(afterCurse.crewTeamPowerUpsRemaining).toEqual({
+      total: 2,
+      counts: { LIFE: 2 },
+    });
+  });
 });

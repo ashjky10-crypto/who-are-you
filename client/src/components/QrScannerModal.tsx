@@ -166,7 +166,7 @@ export function QrScannerModal({ open, onClose, onDetected }: QrScannerModalProp
       onClick={onClose}
     >
       <div
-        className="w-full max-w-sm rounded-3xl border border-zinc-700 bg-[#09090f] p-5 shadow-2xl"
+        className="hud-panel w-full max-w-sm border-2 border-amber-400/45 p-5 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between border-b border-zinc-800 pb-3">
